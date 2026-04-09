@@ -153,10 +153,10 @@
   --color-bg-panel:#a50050 ;
   --color-bg-card: #8a184f;
   --color-texto: #e4adc8;
-  --color-texto-suave: #cc90af;
+  --color-texto-suave: #ffe5f3; /* Texto gráfico */
   --color-borde: #79003b;
-  --color-cerca: #00d4a0;
-  --color-medio: #f5c542;
+  --color-cerca: #02b689;
+  --color-medio: #e8b526;
   --color-lejos: #ff2418;
 }
 
@@ -212,7 +212,8 @@
 
 .btn-volver {
   background: transparent;
-  border: 1px solid var(--color-borde);
+  border: 1px solid;
+  border-color: var(--color-bg-card);
   color: var(--color-texto-suave);
   font-size: 11px;
   padding: 4px 12px;
@@ -261,7 +262,7 @@
   font-size: 11px; margin-top: 4px; line-height: 1.4;
 }
 
-/* ─── KPIs ───────────────────────────────────────────────────────────────── */
+/* KPIs  */
 
 .detalle-kpis {
   display: grid;
@@ -271,31 +272,33 @@
   border-bottom: 1px solid var(--color-borde);
   flex-shrink: 0;
 }
-.kpi-item { background: var(--color-bg-card); padding: 9px 12px; }
+.kpi-item { background: white; padding: 9px 12px; }
 .kpi-label {
-  font-size: 8px; color: var(--color-texto-suave);
+  font-size: 10px; font-weight: bold; color: var(--color-bg-card);
   text-transform: uppercase; letter-spacing: 1px; margin-bottom: 3px;
 }
-.kpi-val { font-size: 12px; font-weight: 600; color: var(--color-texto); }
+.kpi-val { font-size: 12px; font-weight: 600; color: var(--color-borde); }
 
-/* ─── Bloques de gráfica ─────────────────────────────────────────────────── */
+/* Bloques de gráfica */
 
 .grafica-bloque {
   padding: 14px;
   border-bottom: 1px solid var(--color-borde);
   flex-shrink: 0;
+  background-color: var(--color-texto-suave);
 }
 
 .grafica-titulo {
   font-size: 10px;
   font-weight: 600;
-  color: var(--color-texto-suave);
+  color: var(--color-borde);
   letter-spacing: 0.5px;
   margin-bottom: 12px;
   display: flex;
   align-items: center;
   gap: 6px;
 }
+
 
 .radio-badge {
   font-size: 8px;
@@ -309,11 +312,11 @@
 
 .grafica-loading, .grafica-empty {
   display: flex; align-items: center; justify-content: center;
-  padding: 20px; color: var(--color-texto-suave);
+  padding: 20px; color: var(--color-bg-card);
   font-size: 11px; gap: 8px;
 }
 
-/* ─── Gráfica temporal (barras verticales) ───────────────────────────────── */
+/*Gráfica temporal (barras verticales)*/
 
 .grafica-barras {
   display: flex;
@@ -333,7 +336,7 @@
 
 .barra-valor {
   font-size: 7px;
-  color: var(--color-texto-suave);
+  color: var(--color-borde);
   white-space: nowrap;
 }
 
@@ -361,7 +364,7 @@
   text-transform: capitalize;
 }
 
-/* ─── Gráfica comparativa (barras horizontales) ──────────────────────────── */
+/* Gráfica comparativa (barras horizontales) */
 
 .comparativa-barras {
   display: flex;
@@ -416,7 +419,7 @@
 .badge-bueno { background: #00d4a022; color: var(--color-cerca); border: 1px solid #00d4a040; }
 .badge-malo  { background: #ff906722; color: var(--color-lejos); border: 1px solid #ff906740; }
 
-/* ─── Lista de servicios ─────────────────────────────────────────────────── */
+/* Lista de servicios */
 
 .servicios-lista {
   display: flex;
@@ -429,7 +432,7 @@
   align-items: center;
   gap: 8px;
   padding: 6px 8px;
-  background: var(--color-bg-card);
+  background: whitesmoke;
   border-radius: 7px;
 }
 
@@ -438,14 +441,14 @@
 .servicio-info { flex: 1; min-width: 0; }
 .servicio-nombre {
   font-size: 10px;
-  color: var(--color-texto);
+  color: var(--color-borde);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .servicio-cat {
   font-size: 8px;
-  color: var(--color-texto-suave);
+  color: #d384ab;
   margin-top: 1px;
 }
 
@@ -486,11 +489,12 @@
   cursor: pointer; text-align: center; text-decoration: none;
   border: none; transition: opacity 0.2s;
 }
-.btn-primario   { background: var(--color-acento); color: #fff; }
-.btn-primario:hover { opacity: 0.85; }
+.btn-primario   { background: transparent; color: var(--color-texto-suave); border: 1px solid var(--color-borde);}
+.btn-primario:hover {border-color: var(--color-acento); color: var(--color-acento); opacity: 0.85; }
 .btn-secundario {
+  text-decoration: none;
   background: transparent;
   border: 1px solid var(--color-borde);
   color: var(--color-texto-suave);
 }
-.btn-secundario:hover { border-color: var(--color-acento); color: var(--color-acento); }
+.btn-secundario:hover { border-color: var(--color-acento); color: var(--color-acento);  opacity: 0.85; }

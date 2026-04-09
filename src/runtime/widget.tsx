@@ -9,8 +9,6 @@ import { useEffect, useState, useRef } from "react";
 import { Button } from "jimu-ui";
 import SceneLayer from "esri/layers/SceneLayer";
 
-import Point from "esri/geometry/Point";
-
 // Tipos
 
 interface Inmueble {
@@ -196,7 +194,7 @@ const DetallePanel = ({
 
         // Separa de nuevo tras ordenar para mantener sincronía
         const serviciosOrdenados = ordenados.map((x) => x.servicio);
-        const geometriasOrdenadas = ordenados.map((x) => x.geom);
+        // const geometriasOrdenadas = ordenados.map((x) => x.geom);
 
         setServicios(serviciosOrdenados);
       } catch (e) {
@@ -265,7 +263,18 @@ const DetallePanel = ({
 
       {/* Gráfica temporal */}
       <div className="grafica-bloque">
-        <div className="grafica-titulo">📈 Evolución del precio</div>
+        <div className="grafica-titulo">
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+          </svg>{" "}
+          Evolución del precio
+        </div>
         {loadingHistorial ? (
           <div className="grafica-loading">
             <div className="spinner-sm" />
@@ -295,7 +304,44 @@ const DetallePanel = ({
       {/* Comparativa €/m² */}
       {mediaZona > 0 && (
         <div className="grafica-bloque">
-          <div className="grafica-titulo">📊 €/m² vs media de zona</div>
+          <div className="grafica-titulo">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 16 16"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg">
+              <rect x="1" y="10" width="3" height="5" rx="0.5" fill="#C0185A" />
+              <rect
+                x="6"
+                y="6"
+                width="3"
+                height="9"
+                rx="0.5"
+                fill="#C0185A"
+                opacity="0.6"
+              />
+              <rect
+                x="11"
+                y="3"
+                width="3"
+                height="12"
+                rx="0.5"
+                fill="#C0185A"
+                opacity="0.35"
+              />
+              <line
+                x1="1"
+                y1="1.5"
+                x2="15"
+                y2="1.5"
+                stroke="#C0185A"
+                stroke-width="1.2"
+                stroke-dasharray="2 1.5"
+              />
+            </svg>{" "}
+            €/m² vs media de zona
+          </div>
           <div className="comparativa-barras">
             {[
               {
@@ -338,7 +384,22 @@ const DetallePanel = ({
       {/* Proximidad a servicios */}
       <div className="grafica-bloque">
         <div className="grafica-titulo">
-          📍 Servicios próximos
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 14 14"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg">
+            <path
+              d="M7 1C4.239 1 2 3.239 2 6c0 3.5 5 8 5 8s5-4.5 5-8c0-2.761-2.239-5-5-5z"
+              fill="#C0185A"
+              opacity="0.25"
+              stroke="#C0185A"
+              stroke-width="1.2"
+            />
+            <circle cx="7" cy="6" r="1.8" fill="#C0185A" />
+          </svg>{" "}
+          Servicios próximos
           <span className="radio-badge">r = {RADIO_METROS}m</span>
         </div>
         {loadingServicios ? (
@@ -376,7 +437,17 @@ const DetallePanel = ({
 
       <div className="detalle-acciones">
         <button className="btn-accion btn-primario" onClick={onZoom}>
-          📍 Centrar en mapa
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2">
+            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+            <circle cx="12" cy="10" r="3"></circle>
+          </svg>{" "}
+          Centrar en mapa
         </button>
         {inmueble.url && (
           <a
@@ -567,7 +638,7 @@ const Widget = (props: AllWidgetProps<IMConfig>) => {
     if (!jmv || !sceneLayerRef.current) return;
 
     await jmv.view.goTo(
-      { target: inmueble.geometry, zoom: 20, tilt: 60, heading: 0 },
+      { target: inmueble.geometry, zoom: 17, tilt: 60, heading: 0 },
       { duration: 1500, easing: "ease-in-out" },
     );
 
@@ -587,7 +658,7 @@ const Widget = (props: AllWidgetProps<IMConfig>) => {
 
   return (
     <div className="analisis-inmobiliario">
-      {/* Vista lista — tu JSX exacto, envuelto */}
+      {/* Vista lista  */}
       <div
         className={`vista-lista ${showDetalle ? "vista-oculta" : "vista-visible"}`}>
         <div id="tabs">
@@ -649,7 +720,7 @@ const Widget = (props: AllWidgetProps<IMConfig>) => {
         </div>
       </div>
 
-      {/* Vista detalle */}
+      {/* Vista Panel Detalle */}
       <div
         className={`vista-detalle ${showDetalle ? "detalle-visible" : "detalle-oculto"}`}>
         {selectedInmueble && (
@@ -674,7 +745,6 @@ const Widget = (props: AllWidgetProps<IMConfig>) => {
         )}
       </div>
 
-      {/* Tu JimuMapViewComponent exactamente igual */}
       {props.useMapWidgetIds && props.useMapWidgetIds.length === 1 && (
         <JimuMapViewComponent
           useMapWidgetId={props.useMapWidgetIds[0]}
