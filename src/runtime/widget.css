@@ -1,0 +1,496 @@
+* {
+  box-sizing: border-box;
+}
+
+.analisis-inmobiliario {
+  padding: 0;
+  margin: 0;
+  border-radius: 25px;
+  display: flex;
+  flex-direction: column;
+  font-family: sans-serif;
+
+  #tabs {
+    max-width: 32rem;
+    margin: 0;
+    overflow: hidden;
+  }
+
+  #tabs menu {
+    margin: 0;
+    padding: 0;
+    display: flex;
+    gap: 0.25rem;
+  }
+
+  #tabs button {
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: bold;
+    background-color: #6f0036;
+    border: none;
+    border-bottom-color: #6f0036;
+    color: #e0eff1;
+    border-radius: 25px 25px 0 0;
+    padding: 0.5rem 1rem;
+    cursor: pointer;
+    transition: all 0.2s ease-out;
+  }
+
+  #tabs button:hover,
+  #tabs button.active{
+    background-color: #a50050; 
+    color:#e0eff1;
+  }
+
+
+
+  #lista-contenido {
+    margin: 0;
+    padding: 0;
+    color: white;
+    background-color: #a50050;
+    border-radius: 0 25px 25px 25px;
+    overflow-y: auto; /* scroll vertical cuando el contenido desborde */
+    max-height: 400px; /* altura máxima antes de que aparezca el scroll */
+
+    .nocard-text {
+      padding:5px
+    }
+  }
+
+.inmueble-card {
+  margin: 0.5rem 1rem;
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 1rem;
+  background-color: #8a184f;
+  border-radius: 20px;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+
+  &:hover {
+    background-color: #6e1040;
+  }
+
+  #precio-tamano {
+    flex-shrink: 0;        /* tamaño fijo, no se encoge */
+    width: 55px;           /* ancho fijo para alinear */
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end; /* precio y tamaño alineados a la derecha */
+    gap: 0.2rem;
+    color: white;
+
+    #precio {
+      font-size: 0.8 rem;
+      font-weight: bold;
+      color: #ffd6eb;
+      margin: 0;
+    }
+
+    #tamano {
+      font-size: 0.75rem;
+      color: rgba(255,255,255,0.75);
+      margin: 0;
+    }
+  }
+
+  #datos-inmueble {
+    flex: 1;               /* ocupa todo el espacio disponible */
+    display: flex;
+    flex-direction: row;
+    gap: 2rem;
+    color: white;
+    font-size: 0.75rem;
+    min-width: 0;          /* evita que el texto desborde */
+
+    .datos-1 {
+      margin-left: 10 rem;
+      margin-right: 10 rem;
+    }
+
+    p {
+      margin: 0;
+      white-space: nowrap;       /* no parte el texto */
+      overflow: hidden;          /* oculta el texto que sobra */
+      text-overflow: ellipsis;   /* añade "..." si el texto es muy largo */
+    }
+
+    #direccion {
+      font-weight: bold;
+      font-size: 0.8rem;
+    }
+  }
+
+  #recuadro-img {
+    flex-shrink: 0;
+    width: 60px;
+    height: 60px;
+    border-radius: 15px;
+    overflow: hidden;
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+}
+
+}
+
+
+/* ─── Añade al final de tu widget.css existente ─────────────────────────────
+   Variables de color — ajusta según tu paleta actual
+   ─────────────────────────────────────────────────────────────────────────── */
+
+:root {
+  --color-acento: rgb(240, 191, 214);
+  --color-neutro: #ffe600;
+  --color-bg-panel:#a50050 ;
+  --color-bg-card: #8a184f;
+  --color-texto: #e4adc8;
+  --color-texto-suave: #cc90af;
+  --color-borde: #79003b;
+  --color-cerca: #00d4a0;
+  --color-medio: #f5c542;
+  --color-lejos: #ff2418;
+}
+
+/* ─── Transición master-detail ───────────────────────────────────────────── */
+
+.analisis-inmobiliario {
+  position: relative;
+  overflow: hidden;
+  height: 100%;
+}
+
+.vista-lista,
+.vista-detalle {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.32s cubic-bezier(0.4, 0, 0.2, 1),
+              opacity 0.28s ease;
+  will-change: transform, opacity;
+}
+
+.vista-lista.vista-visible  { transform: translateX(0);     opacity: 1; pointer-events: all; }
+.vista-lista.vista-oculta   { transform: translateX(-100%); opacity: 0; pointer-events: none; }
+.vista-detalle.detalle-oculto  { transform: translateX(100%); opacity: 0; pointer-events: none; }
+.vista-detalle.detalle-visible { transform: translateX(0);    opacity: 1; pointer-events: all; }
+
+/* ─── Panel de detalle ───────────────────────────────────────────────────── */
+
+.detalle-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow-y: auto;
+  background: var(--color-bg-panel);
+}
+
+.detalle-panel::-webkit-scrollbar { width: 3px; }
+.detalle-panel::-webkit-scrollbar-thumb { background: var(--color-borde); border-radius: 2px; }
+
+.detalle-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--color-borde);
+  flex-shrink: 0;
+  background: var(--color-bg-panel);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.btn-volver {
+  background: transparent;
+  border: 1px solid var(--color-borde);
+  color: var(--color-texto-suave);
+  font-size: 11px;
+  padding: 4px 12px;
+  border-radius: 20px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.2s;
+}
+.btn-volver:hover { border-color: var(--color-acento); color: var(--color-acento); }
+
+.detalle-tipo {
+  font-size: 9px;
+  color: var(--color-texto-suave);
+  margin-left: auto;
+  text-transform: capitalize;
+  opacity: 0.6;
+}
+
+.detalle-foto {
+  width: 100%; height: 180px;
+  overflow: hidden; flex-shrink: 0;
+  background: var(--color-bg-card);
+}
+.detalle-foto img { width: 100%; height: 100%; object-fit: cover; }
+.detalle-foto-placeholder {
+  width: 100%; height: 100%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 48px; opacity: 0.2;
+}
+
+.detalle-precio-bloque {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--color-borde);
+  flex-shrink: 0;
+}
+.detalle-precio {
+  color: var(--color-acento);
+  font-size: 20px; font-weight: 700;
+}
+.detalle-pxm2 {
+  color: #e4adc8;
+  font-size: 11px; margin-top: 2px;
+}
+.detalle-address {
+  color: var(--color-texto-suave);
+  font-size: 11px; margin-top: 4px; line-height: 1.4;
+}
+
+/* ─── KPIs ───────────────────────────────────────────────────────────────── */
+
+.detalle-kpis {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--color-borde);
+  gap: 1px;
+  border-bottom: 1px solid var(--color-borde);
+  flex-shrink: 0;
+}
+.kpi-item { background: var(--color-bg-card); padding: 9px 12px; }
+.kpi-label {
+  font-size: 8px; color: var(--color-texto-suave);
+  text-transform: uppercase; letter-spacing: 1px; margin-bottom: 3px;
+}
+.kpi-val { font-size: 12px; font-weight: 600; color: var(--color-texto); }
+
+/* ─── Bloques de gráfica ─────────────────────────────────────────────────── */
+
+.grafica-bloque {
+  padding: 14px;
+  border-bottom: 1px solid var(--color-borde);
+  flex-shrink: 0;
+}
+
+.grafica-titulo {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--color-texto-suave);
+  letter-spacing: 0.5px;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.radio-badge {
+  font-size: 8px;
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-borde);
+  padding: 1px 6px;
+  border-radius: 20px;
+  color: var(--color-texto-suave);
+  font-weight: 400;
+}
+
+.grafica-loading, .grafica-empty {
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px; color: var(--color-texto-suave);
+  font-size: 11px; gap: 8px;
+}
+
+/* ─── Gráfica temporal (barras verticales) ───────────────────────────────── */
+
+.grafica-barras {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  height: 90px;
+}
+
+.barra-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  height: 100%;
+}
+
+.barra-valor {
+  font-size: 7px;
+  color: var(--color-texto-suave);
+  white-space: nowrap;
+}
+
+.barra-contenedor {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  background: var(--color-bg-card);
+  border-radius: 3px 3px 0 0;
+  overflow: hidden;
+}
+
+.barra-fill {
+  width: 100%;
+  border-radius: 3px 3px 0 0;
+  transition: height 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.barra-temporal { background: var(--color-acento); }
+
+.barra-label {
+  font-size: 7px;
+  color: var(--color-texto-suave);
+  text-transform: capitalize;
+}
+
+/* ─── Gráfica comparativa (barras horizontales) ──────────────────────────── */
+
+.comparativa-barras {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.comp-fila {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.comp-label {
+  font-size: 9px;
+  color: var(--color-texto-suave);
+  width: 90px;
+  flex-shrink: 0;
+}
+
+.comp-barra-wrap {
+  flex: 1;
+  background: var(--color-bg-card);
+  border-radius: 3px;
+  height: 8px;
+  overflow: hidden;
+}
+
+.comp-barra-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.comp-valor {
+  font-size: 9px;
+  color: var(--color-texto);
+  font-weight: 600;
+  width: 70px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.comparativa-badge {
+  font-size: 10px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-weight: 600;
+  text-align: center;
+}
+.badge-bueno { background: #00d4a022; color: var(--color-cerca); border: 1px solid #00d4a040; }
+.badge-malo  { background: #ff906722; color: var(--color-lejos); border: 1px solid #ff906740; }
+
+/* ─── Lista de servicios ─────────────────────────────────────────────────── */
+
+.servicios-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.servicio-fila {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--color-bg-card);
+  border-radius: 7px;
+}
+
+.servicio-icono { font-size: 14px; flex-shrink: 0; }
+
+.servicio-info { flex: 1; min-width: 0; }
+.servicio-nombre {
+  font-size: 10px;
+  color: var(--color-texto);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.servicio-cat {
+  font-size: 8px;
+  color: var(--color-texto-suave);
+  margin-top: 1px;
+}
+
+.servicio-dist {
+  font-size: 9px;
+  font-weight: 700;
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 20px;
+}
+.dist-cerca { background: #00d4a022; color: var(--color-cerca); }
+.dist-medio { background: #f5c54222; color: var(--color-medio); }
+.dist-lejos { background: #ff906722; color: var(--color-lejos); }
+
+/* ─── Spinner pequeño ────────────────────────────────────────────────────── */
+
+.spinner-sm {
+  width: 18px; height: 18px;
+  border: 2px solid var(--color-borde);
+  border-top-color: var(--color-acento);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ─── Acciones ───────────────────────────────────────────────────────────── */
+
+.detalle-acciones {
+  display: flex;
+  gap: 8px;
+  padding: 14px;
+  flex-shrink: 0;
+}
+
+.btn-accion {
+  flex: 1; padding: 9px; border-radius: 8px;
+  font-size: 11px; font-weight: 600; font-family: inherit;
+  cursor: pointer; text-align: center; text-decoration: none;
+  border: none; transition: opacity 0.2s;
+}
+.btn-primario   { background: var(--color-acento); color: #fff; }
+.btn-primario:hover { opacity: 0.85; }
+.btn-secundario {
+  background: transparent;
+  border: 1px solid var(--color-borde);
+  color: var(--color-texto-suave);
+}
+.btn-secundario:hover { border-color: var(--color-acento); color: var(--color-acento); }

@@ -1,0 +1,687 @@
+// Imports
+
+import "./widget.css";
+import { React, type AllWidgetProps } from "jimu-core";
+import type { IMConfig } from "../config";
+import { type JimuMapView, JimuMapViewComponent } from "jimu-arcgis";
+import * as geometryEngine from "esri/geometry/geometryEngine";
+import { useEffect, useState, useRef } from "react";
+import { Button } from "jimu-ui";
+import SceneLayer from "esri/layers/SceneLayer";
+
+import Point from "esri/geometry/Point";
+
+// Tipos
+
+interface Inmueble {
+  objectid: number;
+  price: number;
+  size: number;
+  operation: "rent" | "sale";
+  url: string;
+  thumbnail: string;
+  propertyType: string;
+  floor: string;
+  rooms: string;
+  bathrooms: string;
+  address: string;
+  geometry: any;
+  propertyCode: number;
+  description: string;
+}
+
+const CAPAS_SERVICIOS = [
+  { titulo: "Hospitales Toledo", icono: "🏥", campo: "NOMBRE" },
+  { titulo: "Centros de Salud Toledo", icono: "💊", campo: "NOM_CEN" },
+  { titulo: "Centros Educativos Toledo", icono: "🏫", campo: "Denominaci" },
+  {
+    titulo: "Instalaciones deportiva Toledo",
+    icono: "⚽",
+    campo: "NOM_OFICIAL",
+  },
+  { titulo: "Oficinas Bancarias Toledo", icono: "🏦", campo: "ENTIDAD" },
+  { titulo: "Centros de Mayores Toledo", icono: "🧓", campo: "NOMBRE" },
+  { titulo: "OSM Transporte Toledo", icono: "🚌", campo: "name" },
+  { titulo: "OSM POIs Toledo", icono: "📍", campo: "name" },
+];
+
+const ORDEN_MESES: Record<string, number> = {
+  enero: 1,
+  febrero: 2,
+  marzo: 3,
+  abril: 4,
+  mayo: 5,
+  junio: 6,
+  julio: 7,
+  agosto: 8,
+  septiembre: 9,
+  octubre: 10,
+  noviembre: 11,
+  diciembre: 12,
+};
+
+const RADIO_METROS = 800;
+
+interface ServicioProximo {
+  categoria: string;
+  icono: string;
+  nombre: string;
+  distanciaM: number;
+}
+interface PrecioMes {
+  mes: string;
+  precio: number;
+}
+
+const DetallePanel = ({
+  inmueble,
+  todosInmuebles,
+  jmv,
+  sceneLayerRef,
+  onClose,
+  onZoom,
+}: {
+  inmueble: Inmueble;
+  todosInmuebles: Inmueble[];
+  jmv: JimuMapView;
+  sceneLayerRef: React.RefObject<SceneLayer | null>;
+  onClose: () => void;
+  onZoom: () => void;
+}) => {
+  const [servicios, setServicios] = useState<ServicioProximo[]>([]);
+  const [historial, setHistorial] = useState<PrecioMes[]>([]);
+  const [loadingServicios, setLoadingServicios] = useState(true);
+  const [loadingHistorial, setLoadingHistorial] = useState(true);
+
+  const pxm2 =
+    inmueble.size > 0 ? Math.round(inmueble.price / inmueble.size) : 0;
+
+  const mediaZona = (() => {
+    const otros = todosInmuebles.filter(
+      (i) =>
+        i.operation === inmueble.operation && i.objectid !== inmueble.objectid,
+    );
+    if (otros.length === 0) return 0;
+    return Math.round(
+      otros.reduce((acc, i) => acc + (i.size > 0 ? i.price / i.size : 0), 0) /
+        otros.length,
+    );
+  })();
+
+  // Query historial — todos los meses del mismo propertyCode
+  useEffect(() => {
+    if (!sceneLayerRef.current || !inmueble.propertyCode) {
+      setLoadingHistorial(false);
+      return;
+    }
+    const fetch = async () => {
+      try {
+        const q = sceneLayerRef.current.createQuery();
+        q.where = `propertyCode = ${inmueble.propertyCode}`;
+        q.outFields = ["price", "MES"];
+        q.returnGeometry = false;
+        const res = await sceneLayerRef.current.queryFeatures(q);
+        const datos: PrecioMes[] = res.features
+          .map((f) => ({
+            mes: f.attributes.MES as string,
+            precio: f.attributes.price as number,
+          }))
+          .filter((d) => d.mes && d.precio)
+          .sort(
+            (a, b) => (ORDEN_MESES[a.mes] ?? 99) - (ORDEN_MESES[b.mes] ?? 99),
+          );
+        setHistorial(datos);
+      } catch (e) {
+        console.warn("Error historial:", e);
+      } finally {
+        setLoadingHistorial(false);
+      }
+    };
+    fetch();
+  }, [inmueble.objectid]);
+
+  // Query proximidad a servicios
+  useEffect(() => {
+    if (!jmv || !inmueble.geometry) {
+      setLoadingServicios(false);
+      return;
+    }
+    const fetch = async () => {
+      try {
+        const buffer = geometryEngine.buffer(
+          inmueble.geometry,
+          RADIO_METROS,
+          "meters",
+        );
+        const encontrados: ServicioProximo[] = [];
+        const todasGeometrias: any[] = [];
+
+        await Promise.all(
+          CAPAS_SERVICIOS.map(async (def) => {
+            const capa = jmv.view.map.allLayers.find(
+              (l) => l.title === def.titulo,
+            ) as any;
+            if (!capa) return;
+            try {
+              const q = capa.createQuery();
+              q.geometry = buffer;
+              q.spatialRelationship = "intersects";
+              q.outFields = [def.campo];
+              q.returnGeometry = true;
+              q.num = 5;
+              const res = await capa.queryFeatures(q);
+              res.features.forEach((f: any) => {
+                encontrados.push({
+                  categoria: def.titulo
+                    .replace(" Toledo", "")
+                    .replace("OSM ", ""),
+                  icono: def.icono,
+                  nombre: f.attributes[def.campo] ?? "—",
+                  distanciaM: Math.round(
+                    geometryEngine.distance(
+                      inmueble.geometry,
+                      f.geometry,
+                      "meters",
+                    ),
+                  ),
+                });
+                todasGeometrias.push(f.geometry);
+              });
+            } catch (_) {}
+          }),
+        );
+        const ordenados = encontrados
+          .map((s, i) => ({ servicio: s, geom: todasGeometrias[i] }))
+          .sort((a, b) => a.servicio.distanciaM - b.servicio.distanciaM);
+
+        // Separa de nuevo tras ordenar para mantener sincronía
+        const serviciosOrdenados = ordenados.map((x) => x.servicio);
+        const geometriasOrdenadas = ordenados.map((x) => x.geom);
+
+        setServicios(serviciosOrdenados);
+      } catch (e) {
+        console.warn("Error servicios:", e);
+      } finally {
+        setLoadingServicios(false);
+      }
+    };
+    fetch();
+  }, [inmueble.objectid]);
+
+  const maxHistorial = Math.max(...historial.map((h) => h.precio), 1);
+  const maxComparativa = Math.max(pxm2, mediaZona, 1);
+
+  return (
+    <div className="detalle-panel">
+      <div className="detalle-header">
+        <button className="btn-volver" onClick={onClose}>
+          ← Volver
+        </button>
+        <span className="detalle-tipo">
+          {inmueble.propertyType} ·{" "}
+          {inmueble.operation === "rent" ? "Alquiler" : "Compra"}
+        </span>
+      </div>
+
+      <div className="detalle-foto">
+        {inmueble.thumbnail ? (
+          <img src={inmueble.thumbnail} alt="foto" />
+        ) : (
+          <div className="detalle-foto-placeholder">🏠</div>
+        )}
+      </div>
+
+      <div className="detalle-precio-bloque">
+        <div className="detalle-precio">
+          {inmueble.price.toLocaleString("es-ES")} €
+          {inmueble.operation === "rent" ? "/mes" : ""}
+        </div>
+        {pxm2 > 0 && (
+          <div className="detalle-pxm2">
+            {pxm2.toLocaleString("es-ES")} €/m²
+          </div>
+        )}
+        <div className="detalle-address">
+          {inmueble.address.charAt(0).toUpperCase() + inmueble.address.slice(1)}
+        </div>
+      </div>
+
+      <div className="detalle-kpis">
+        {[
+          {
+            label: "Superficie",
+            val: inmueble.size ? `${inmueble.size} m²` : "—",
+          },
+          { label: "Habitaciones", val: inmueble.rooms ?? "—" },
+          { label: "Baños", val: inmueble.bathrooms ?? "—" },
+          { label: "Planta", val: inmueble.floor ? `${inmueble.floor}º` : "—" },
+        ].map((k) => (
+          <div className="kpi-item" key={k.label}>
+            <div className="kpi-label">{k.label}</div>
+            <div className="kpi-val">{k.val}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Gráfica temporal */}
+      <div className="grafica-bloque">
+        <div className="grafica-titulo">📈 Evolución del precio</div>
+        {loadingHistorial ? (
+          <div className="grafica-loading">
+            <div className="spinner-sm" />
+          </div>
+        ) : historial.length < 2 ? (
+          <div className="grafica-empty">Sin datos históricos suficientes</div>
+        ) : (
+          <div className="grafica-barras">
+            {historial.map((h) => (
+              <div key={h.mes} className="barra-wrap">
+                <div className="barra-valor">
+                  {(h.precio / 1000).toFixed(0)}k
+                </div>
+                <div className="barra-contenedor">
+                  <div
+                    className="barra-fill barra-temporal"
+                    style={{ height: `${(h.precio / maxHistorial) * 100}%` }}
+                  />
+                </div>
+                <div className="barra-label">{h.mes.slice(0, 3)}</div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Comparativa €/m² */}
+      {mediaZona > 0 && (
+        <div className="grafica-bloque">
+          <div className="grafica-titulo">📊 €/m² vs media de zona</div>
+          <div className="comparativa-barras">
+            {[
+              {
+                label: "Este inmueble",
+                val: pxm2,
+                color: "var(--color-acento)",
+              },
+              {
+                label: "Media zona",
+                val: mediaZona,
+                color: "var(--color-neutro)",
+              },
+            ].map((b) => (
+              <div key={b.label} className="comp-fila">
+                <div className="comp-label">{b.label}</div>
+                <div className="comp-barra-wrap">
+                  <div
+                    className="comp-barra-fill"
+                    style={{
+                      width: `${(b.val / maxComparativa) * 100}%`,
+                      background: b.color,
+                    }}
+                  />
+                </div>
+                <div className="comp-valor">
+                  {b.val.toLocaleString("es-ES")} €
+                </div>
+              </div>
+            ))}
+          </div>
+          <div
+            className={`comparativa-badge ${pxm2 <= mediaZona ? "badge-bueno" : "badge-malo"}`}>
+            {pxm2 <= mediaZona
+              ? `▼ ${((1 - pxm2 / mediaZona) * 100).toFixed(1)}% por debajo de la media`
+              : `▲ ${((pxm2 / mediaZona - 1) * 100).toFixed(1)}% por encima de la media`}
+          </div>
+        </div>
+      )}
+
+      {/* Proximidad a servicios */}
+      <div className="grafica-bloque">
+        <div className="grafica-titulo">
+          📍 Servicios próximos
+          <span className="radio-badge">r = {RADIO_METROS}m</span>
+        </div>
+        {loadingServicios ? (
+          <div className="grafica-loading">
+            <div className="spinner-sm" />
+          </div>
+        ) : servicios.length === 0 ? (
+          <div className="grafica-empty">Sin servicios en {RADIO_METROS}m</div>
+        ) : (
+          <div className="servicios-lista">
+            {servicios.slice(0, 12).map((s, i) => (
+              <div key={i} className="servicio-fila">
+                <span className="servicio-icono">{s.icono}</span>
+                <div className="servicio-info">
+                  <div className="servicio-nombre">{s.nombre}</div>
+                  <div className="servicio-cat">{s.categoria}</div>
+                </div>
+                <div
+                  className={`servicio-dist ${
+                    s.distanciaM < 300
+                      ? "dist-cerca"
+                      : s.distanciaM < 600
+                        ? "dist-medio"
+                        : "dist-lejos"
+                  }`}>
+                  {s.distanciaM < 1000
+                    ? `${s.distanciaM}m`
+                    : `${(s.distanciaM / 1000).toFixed(1)}km`}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="detalle-acciones">
+        <button className="btn-accion btn-primario" onClick={onZoom}>
+          📍 Centrar en mapa
+        </button>
+        {inmueble.url && (
+          <a
+            className="btn-accion btn-secundario"
+            href={inmueble.url}
+            target="_blank"
+            rel="noopener noreferrer">
+            🔗 Ver anuncio
+          </a>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const Widget = (props: AllWidgetProps<IMConfig>) => {
+  const [jmv, setJmv] = useState<JimuMapView>(null);
+  const [inmuebles, setInmuebles] = useState<Inmueble[]>([]);
+  const [tab, setTab] = useState<"rent" | "sale">("rent");
+  const [cargando, setCargando] = useState(false);
+  const debounceRef = useRef<any>(null);
+  const tabRef = useRef<"rent" | "sale">("rent");
+  const sceneLayerRef = useRef<SceneLayer | null>(null);
+  const highlightRef = useRef<any>(null);
+  const currentHighlightOp = useRef<{ cancelled: boolean }>({
+    cancelled: false,
+  });
+  const [selectedInmueble, setSelectedInmueble] = useState<Inmueble | null>(
+    null,
+  );
+  const [showDetalle, setShowDetalle] = useState(false);
+  useEffect(() => {
+    tabRef.current = tab;
+    if (jmv) consultarInmuebles(jmv, tab);
+  }, [tab, jmv]);
+  const showDetalleRef = useRef(false);
+
+  function activeViewChangeHandler(eventoVistaMapa: JimuMapView) {
+    setJmv(eventoVistaMapa);
+
+    // Busca el SceneLayer una sola vez
+    if (!sceneLayerRef.current) {
+      const sceneLayer = eventoVistaMapa.view.map.allLayers.find(
+        (lyr) => lyr.title === "ExtractLOD2Bu__Layer3DToFeat",
+      ) as SceneLayer;
+
+      if (sceneLayer) {
+        sceneLayerRef.current = sceneLayer;
+
+        // Popup template sobre el SceneLayer
+        sceneLayer.popupTemplate = {
+          title: "{address}",
+          content: [
+            {
+              type: "media",
+              mediaInfos: [
+                { type: "image", value: { sourceURL: "{thumbnail}" } },
+              ],
+            },
+            {
+              type: "fields",
+              fieldInfos: [
+                {
+                  fieldName: "price",
+                  label: "Precio (€)",
+                  format: { digitSeparator: true },
+                },
+                { fieldName: "size", label: "Superficie (m²)" },
+                { fieldName: "rooms", label: "Habitaciones" },
+                { fieldName: "bathrooms", label: "Baños" },
+                { fieldName: "floor", label: "Planta" },
+                { fieldName: "description", label: "Descripción" },
+              ],
+            },
+          ],
+          actions: [
+            { id: "ver-anuncio", title: "🔗 Ver anuncio", type: "button" },
+          ],
+        } as any;
+      }
+    }
+
+    eventoVistaMapa.view.watch("stationary", (isStationary) => {
+      if (isStationary) {
+        clearTimeout(debounceRef.current);
+        debounceRef.current = setTimeout(() => {
+          consultarInmuebles(eventoVistaMapa, tabRef.current);
+        }, 1500);
+      }
+    });
+  }
+
+  async function consultarInmuebles(
+    eventoVistaMapa: JimuMapView,
+    tab: "rent" | "sale",
+  ) {
+    if (!eventoVistaMapa.view.extent) return;
+
+    const sceneLayer = sceneLayerRef.current;
+    if (!sceneLayer) return;
+
+    setCargando(true);
+
+    const query = sceneLayer.createQuery();
+    query.geometry = eventoVistaMapa.view.extent;
+    query.spatialRelationship = "intersects";
+    query.outFields = [
+      "OBJECTID",
+      "price",
+      "size",
+      "operation",
+      "url",
+      "thumbnail",
+      "propertyType",
+      "floor",
+      "rooms",
+      "bathrooms",
+      "address",
+      "propertyCode",
+      "description",
+    ];
+    query.where = `operation = '${tab}' AND MES = 'marzo'`;
+    query.returnGeometry = true;
+
+    try {
+      const resultado = await sceneLayer.queryFeatures(query);
+      const visto = new Set<string>();
+      const lista: Inmueble[] = resultado.features
+        .filter((f) => {
+          const a = f.attributes;
+          const clave = `${a.address}|${a.price}|${a.size}|${a.rooms}|${a.bathrooms}|${a.floor}|${a.thumbnail}`;
+          if (visto.has(clave)) return false;
+          visto.add(clave);
+          return true;
+        })
+        .map((f) => ({
+          objectid: f.attributes.OBJECTID,
+          price: f.attributes.price,
+          size: f.attributes.size,
+          operation: f.attributes.operation,
+          url: f.attributes.url,
+          thumbnail: f.attributes.thumbnail,
+          propertyType: f.attributes.propertyType,
+          propertyCode: f.attributes.propertyCode,
+          description: f.attributes.description,
+          floor: f.attributes.floor,
+          rooms: f.attributes.rooms,
+          bathrooms: f.attributes.bathrooms,
+          address: f.attributes.address,
+          geometry: f.geometry,
+        }));
+      setInmuebles(lista);
+    } catch (error) {
+      console.error("Error consultando SceneLayer", error);
+    } finally {
+      setCargando(false);
+    }
+  }
+
+  async function onCardMouseEnter(inmueble: Inmueble) {
+    if (!jmv || !sceneLayerRef.current) return;
+
+    currentHighlightOp.current.cancelled = true;
+    highlightRef.current?.remove();
+    highlightRef.current = null;
+
+    const op = { cancelled: false };
+    currentHighlightOp.current = op;
+
+    const sceneLayerView = await jmv.view.whenLayerView(sceneLayerRef.current);
+    if (op.cancelled) return;
+
+    highlightRef.current = sceneLayerView.highlight(inmueble.objectid);
+  }
+
+  function onCardMouseLeave() {
+    // si hay un inmueble clickado no se elimina el highlight
+    if (showDetalleRef.current) return;
+
+    currentHighlightOp.current.cancelled = true;
+    highlightRef.current?.remove();
+    highlightRef.current = null;
+  }
+
+  async function onCardClick(inmueble: Inmueble) {
+    setShowDetalle(true);
+    showDetalleRef.current = true;
+    if (!jmv || !sceneLayerRef.current) return;
+
+    await jmv.view.goTo(
+      { target: inmueble.geometry, zoom: 20, tilt: 60, heading: 0 },
+      { duration: 1500, easing: "ease-in-out" },
+    );
+
+    setSelectedInmueble(inmueble);
+    setShowDetalle(true);
+  }
+
+  function onCloseDetalle() {
+    setShowDetalle(false);
+    showDetalleRef.current = false;
+    highlightRef.current?.remove();
+    highlightRef.current = null;
+    setTimeout(() => setSelectedInmueble(null), 320);
+  }
+
+  const inmueblesFiltrados = inmuebles.filter((i) => i.operation === tab);
+
+  return (
+    <div className="analisis-inmobiliario">
+      {/* Vista lista — tu JSX exacto, envuelto */}
+      <div
+        className={`vista-lista ${showDetalle ? "vista-oculta" : "vista-visible"}`}>
+        <div id="tabs">
+          <menu>
+            <Button
+              className={tab === "rent" ? "active" : ""}
+              onClick={() => setTab("rent")}>
+              Alquiler
+            </Button>
+            <Button
+              className={tab === "sale" ? "active" : ""}
+              onClick={() => setTab("sale")}>
+              Compra
+            </Button>
+          </menu>
+        </div>
+
+        <div id="lista-contenido">
+          {cargando && <p className="nocard-text">Cargando inmuebles...</p>}
+          {!cargando && inmueblesFiltrados.length === 0 && (
+            <p className="nocard-text">No hay inmuebles en esta zona</p>
+          )}
+          {!cargando &&
+            inmueblesFiltrados.map((inmueble) => (
+              <div
+                key={inmueble.objectid}
+                className="inmueble-card"
+                onClick={() => onCardClick(inmueble)}
+                onMouseEnter={() => onCardMouseEnter(inmueble)}
+                onMouseLeave={onCardMouseLeave}
+                style={{ cursor: "pointer" }}>
+                <div id="precio-tamano">
+                  <p id="precio">{inmueble.price} €</p>
+                  <p id="tamano">{inmueble.size} m²</p>
+                </div>
+                <div id="datos-inmueble">
+                  <div id="datos-1">
+                    <p>
+                      {inmueble.address.charAt(0).toUpperCase() +
+                        inmueble.address.slice(1)}
+                    </p>
+                    <p>Habitaciones: {inmueble.rooms}</p>
+                  </div>
+                  <div id="datos-2">
+                    <p>Baños: {inmueble.bathrooms}</p>
+                    <p>Piso: {inmueble.floor + "º"}</p>
+                  </div>
+                </div>
+                <div>
+                  <img
+                    src={inmueble.thumbnail}
+                    width="50"
+                    height="50"
+                    alt="foto inmueble"
+                  />
+                </div>
+              </div>
+            ))}
+        </div>
+      </div>
+
+      {/* Vista detalle */}
+      <div
+        className={`vista-detalle ${showDetalle ? "detalle-visible" : "detalle-oculto"}`}>
+        {selectedInmueble && (
+          <DetallePanel
+            inmueble={selectedInmueble}
+            todosInmuebles={inmuebles}
+            jmv={jmv}
+            sceneLayerRef={sceneLayerRef}
+            onClose={onCloseDetalle}
+            onZoom={() =>
+              jmv?.view.goTo(
+                {
+                  target: selectedInmueble.geometry,
+                  zoom: 20,
+                  tilt: 60,
+                  heading: 0,
+                },
+                { duration: 1000, easing: "ease-in-out" },
+              )
+            }
+          />
+        )}
+      </div>
+
+      {/* Tu JimuMapViewComponent exactamente igual */}
+      {props.useMapWidgetIds && props.useMapWidgetIds.length === 1 && (
+        <JimuMapViewComponent
+          useMapWidgetId={props.useMapWidgetIds[0]}
+          onActiveViewChange={activeViewChangeHandler}
+        />
+      )}
+    </div>
+  );
+};
+export default Widget;
