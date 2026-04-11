@@ -250,7 +250,7 @@
   flex-shrink: 0;
 }
 .detalle-precio {
-  color: var(--color-acento);
+  color: whitesmoke;
   font-size: 20px; font-weight: 700;
 }
 .detalle-pxm2 {
@@ -360,7 +360,7 @@
 
 .barra-label {
   font-size: 7px;
-  color: var(--color-texto-suave);
+  color: var(--color-borde);
   text-transform: capitalize;
 }
 

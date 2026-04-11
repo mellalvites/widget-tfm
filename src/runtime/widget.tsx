@@ -4,7 +4,8 @@ import "./widget.css";
 import { React, type AllWidgetProps } from "jimu-core";
 import type { IMConfig } from "../config";
 import { type JimuMapView, JimuMapViewComponent } from "jimu-arcgis";
-import * as geometryEngine from "esri/geometry/geometryEngine";
+import { execute as executeDistance } from "@arcgis/core/geometry/operators/distanceOperator.js";
+import { execute as executeBuffer } from "@arcgis/core/geometry/operators/bufferOperator.js";
 import { useEffect, useState, useRef } from "react";
 import { Button } from "jimu-ui";
 import SceneLayer from "esri/layers/SceneLayer";
@@ -40,7 +41,12 @@ const CAPAS_SERVICIOS = [
   { titulo: "Oficinas Bancarias Toledo", icono: "🏦", campo: "ENTIDAD" },
   { titulo: "Centros de Mayores Toledo", icono: "🧓", campo: "NOMBRE" },
   { titulo: "OSM Transporte Toledo", icono: "🚌", campo: "name" },
-  { titulo: "OSM POIs Toledo", icono: "📍", campo: "name" },
+  {
+    titulo: "OSM POIs Toledo",
+    icono: "📍",
+    campo: "name",
+    where: "amenity <> 'bank'",
+  },
 ];
 
 const ORDEN_MESES: Record<string, number> = {
@@ -124,7 +130,10 @@ const DetallePanel = ({
             mes: f.attributes.MES as string,
             precio: f.attributes.price as number,
           }))
+          
           .filter((d) => d.mes && d.precio)
+          // método para no duplicar valores en un array
+          .filter((d, index, self) => index === self.findIndex((t) => t.mes === d.mes))
           .sort(
             (a, b) => (ORDEN_MESES[a.mes] ?? 99) - (ORDEN_MESES[b.mes] ?? 99),
           );
@@ -138,7 +147,7 @@ const DetallePanel = ({
     fetch();
   }, [inmueble.objectid]);
 
-  // Query proximidad a servicios
+  // use effect de servicios. Query proximidad a servicios
   useEffect(() => {
     if (!jmv || !inmueble.geometry) {
       setLoadingServicios(false);
@@ -146,7 +155,7 @@ const DetallePanel = ({
     }
     const fetch = async () => {
       try {
-        const buffer = geometryEngine.buffer(
+        const buffer = executeBuffer(
           inmueble.geometry,
           RADIO_METROS,
           "meters",
@@ -167,24 +176,24 @@ const DetallePanel = ({
               q.outFields = [def.campo];
               q.returnGeometry = true;
               q.num = 5;
+              q.where = def.where ?? "1=1";
               const res = await capa.queryFeatures(q);
-              res.features.forEach((f: any) => {
+              for (const f of res.features) {
+                const dist = executeDistance(
+                  inmueble.geometry,
+                  f.geometry,
+                  { unit: "meters" },
+                );
                 encontrados.push({
                   categoria: def.titulo
                     .replace(" Toledo", "")
                     .replace("OSM ", ""),
                   icono: def.icono,
                   nombre: f.attributes[def.campo] ?? "—",
-                  distanciaM: Math.round(
-                    geometryEngine.distance(
-                      inmueble.geometry,
-                      f.geometry,
-                      "meters",
-                    ),
-                  ),
+                  distanciaM: Math.round(dist),
                 });
                 todasGeometrias.push(f.geometry);
-              });
+              }
             } catch (_) {}
           }),
         );
