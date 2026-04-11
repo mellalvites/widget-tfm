@@ -356,7 +356,7 @@ const DetallePanel = ({
               {
                 label: "Este inmueble",
                 val: pxm2,
-                color: "var(--color-acento)",
+                color: "var(--color-borde",
               },
               {
                 label: "Media zona",

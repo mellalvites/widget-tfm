@@ -149,7 +149,7 @@
 
 :root {
   --color-acento: rgb(240, 191, 214);
-  --color-neutro: #ffe600;
+  --color-neutro: #e5cf0a;
   --color-bg-panel:#a50050 ;
   --color-bg-card: #8a184f;
   --color-texto: #e4adc8;
@@ -254,11 +254,11 @@
   font-size: 20px; font-weight: 700;
 }
 .detalle-pxm2 {
-  color: #e4adc8;
+  color:var(--color-texto-suave);
   font-size: 11px; margin-top: 2px;
 }
 .detalle-address {
-  color: var(--color-texto-suave);
+  color: #e4adc8;
   font-size: 11px; margin-top: 4px; line-height: 1.4;
 }
 
@@ -274,12 +274,12 @@
 }
 .kpi-item { background: white; padding: 9px 12px; }
 .kpi-label {
-  font-size: 10px; font-weight: bold; color: var(--color-bg-card);
-  text-transform: uppercase; letter-spacing: 1px; margin-bottom: 3px;
+  font-size: 12px; font-weight: 600; color: var(--color-borde) ;
+  text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 3px;
 }
-.kpi-val { font-size: 12px; font-weight: 600; color: var(--color-borde); }
+.kpi-val { font-size: 11px; font-weight: 600; color: #98024a; }
 
-/* Bloques de gráfica */
+/* Gráficas */
 
 .grafica-bloque {
   padding: 14px;
@@ -306,7 +306,7 @@
   border: 1px solid var(--color-borde);
   padding: 1px 6px;
   border-radius: 20px;
-  color: var(--color-texto-suave);
+  color: var(--color-texto);
   font-weight: 400;
 }
 
@@ -381,14 +381,14 @@
 
 .comp-label {
   font-size: 9px;
-  color: var(--color-texto-suave);
+  color: var(--color-borde);
   width: 90px;
   flex-shrink: 0;
 }
 
 .comp-barra-wrap {
   flex: 1;
-  background: var(--color-bg-card);
+  background: var(--color-acento);
   border-radius: 3px;
   height: 8px;
   overflow: hidden;
@@ -402,7 +402,7 @@
 
 .comp-valor {
   font-size: 9px;
-  color: var(--color-texto);
+  color: var(--color-borde);
   font-weight: 600;
   width: 70px;
   text-align: right;
