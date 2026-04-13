@@ -9,6 +9,11 @@ import { execute as executeBuffer } from "@arcgis/core/geometry/operators/buffer
 import { useEffect, useState, useRef } from "react";
 import { Button } from "jimu-ui";
 import SceneLayer from "esri/layers/SceneLayer";
+import {
+  load,
+  execute,
+} from "@arcgis/core/geometry/operators/projectOperator.js";
+import SpatialReference from "@arcgis/core/geometry/SpatialReference.js";
 
 // Tipos
 
@@ -118,6 +123,10 @@ const DetallePanel = ({
       setLoadingHistorial(false);
       return;
     }
+    console.log(
+      "Capas en el mapa:",
+      jmv.view.map.allLayers.map((l) => l.title).toArray(),
+    );
     const fetch = async () => {
       try {
         const q = sceneLayerRef.current.createQuery();
@@ -130,10 +139,13 @@ const DetallePanel = ({
             mes: f.attributes.MES as string,
             precio: f.attributes.price as number,
           }))
-          
+
           .filter((d) => d.mes && d.precio)
           // método para no duplicar valores en un array
-          .filter((d, index, self) => index === self.findIndex((t) => t.mes === d.mes))
+          .filter(
+            (d, index, self) =>
+              index === self.findIndex((t) => t.mes === d.mes),
+          )
           .sort(
             (a, b) => (ORDEN_MESES[a.mes] ?? 99) - (ORDEN_MESES[b.mes] ?? 99),
           );
@@ -155,19 +167,28 @@ const DetallePanel = ({
     }
     const fetch = async () => {
       try {
-        const buffer = executeBuffer(
+        const encontrados: ServicioProximo[] = [];
+        const todasGeometrias: any[] = [];
+
+        const SR_METROS = new SpatialReference({ wkid: 3857 });
+
+        await load();
+        const geometriaInmuebleProyectada = execute(
           inmueble.geometry,
+          SR_METROS,
+        );
+        const buffer = executeBuffer(
+          geometriaInmuebleProyectada,
           RADIO_METROS,
           "meters",
         );
-        const encontrados: ServicioProximo[] = [];
-        const todasGeometrias: any[] = [];
 
         await Promise.all(
           CAPAS_SERVICIOS.map(async (def) => {
             const capa = jmv.view.map.allLayers.find(
               (l) => l.title === def.titulo,
             ) as any;
+            console.log(`Capa encontrada: ${def.titulo}`, !!capa);
             if (!capa) return;
             try {
               const q = capa.createQuery();
@@ -178,12 +199,23 @@ const DetallePanel = ({
               q.num = 5;
               q.where = def.where ?? "1=1";
               const res = await capa.queryFeatures(q);
+              console.log(`Resultados ${def.titulo}:`, res.features.length);
+              console.log(`SR buffer:`, buffer.spatialReference);
+              console.log(
+                `SR capa:`,
+                res.features[0]?.geometry?.spatialReference,
+              );
               for (const f of res.features) {
+                const geomProyectada = execute(f.geometry, SR_METROS);
+                console.log("procesando feature:", f.attributes[def.campo]);
                 const dist = executeDistance(
-                  inmueble.geometry,
-                  f.geometry,
-                  { unit: "meters" },
+                  geometriaInmuebleProyectada,
+                  geomProyectada,
+                  {
+                    unit: "meters",
+                  },
                 );
+                console.log("distancia calculada:", dist);
                 encontrados.push({
                   categoria: def.titulo
                     .replace(" Toledo", "")
@@ -194,17 +226,26 @@ const DetallePanel = ({
                 });
                 todasGeometrias.push(f.geometry);
               }
-            } catch (_) {}
+            } catch (e) {
+              console.warn(`Error en ${def.titulo}:`, e);
+            }
           }),
         );
+        console.log("encontrados antes de ordenar:", encontrados.length);
+        console.log("todasGeometrias:", todasGeometrias.length);
         const ordenados = encontrados
           .map((s, i) => ({ servicio: s, geom: todasGeometrias[i] }))
           .sort((a, b) => a.servicio.distanciaM - b.servicio.distanciaM);
+        console.log("ordenados:", ordenados.length);
+        console.log(
+          "distancias:",
+          encontrados.map((s) => s.distanciaM),
+        );
 
         // Separa de nuevo tras ordenar para mantener sincronía
         const serviciosOrdenados = ordenados.map((x) => x.servicio);
-        // const geometriasOrdenadas = ordenados.map((x) => x.geom);
-
+        const geometriasOrdenadas = ordenados.map((x) => x.geom);
+        console.log("serviciosOrdenados:", serviciosOrdenados.length);
         setServicios(serviciosOrdenados);
       } catch (e) {
         console.warn("Error servicios:", e);
@@ -500,7 +541,7 @@ const Widget = (props: AllWidgetProps<IMConfig>) => {
     // Busca el SceneLayer una sola vez
     if (!sceneLayerRef.current) {
       const sceneLayer = eventoVistaMapa.view.map.allLayers.find(
-        (lyr) => lyr.title === "ExtractLOD2Bu__Layer3DToFeat",
+        (lyr) => lyr.title === "Building_LOD2",
       ) as SceneLayer;
 
       if (sceneLayer) {
