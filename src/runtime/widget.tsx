@@ -670,7 +670,17 @@ const Widget = (props: AllWidgetProps<IMConfig>) => {
     const sceneLayerView = await jmv.view.whenLayerView(sceneLayerRef.current);
     if (op.cancelled) return;
 
-    highlightRef.current = sceneLayerView.highlight(inmueble.objectid);
+    // Query por propertyCode para obtener solo los OBJECTIDs con datos reales
+    const q = sceneLayerRef.current.createQuery();
+    q.where = `propertyCode = ${inmueble.propertyCode} AND MES = 'marzo'`;
+    q.outFields = ["OBJECTID"];
+    q.returnGeometry = false;
+
+    const result = await sceneLayerRef.current.queryFeatures(q);
+    if (op.cancelled || result.features.length === 0) return;
+
+    const ids = result.features.map((f) => f.attributes.OBJECTID);
+    highlightRef.current = sceneLayerView.highlight(ids);
   }
 
   function onCardMouseLeave() {
